@@ -1,0 +1,48 @@
+{% extends "tasks/base.html" %}
+{% block title %}{% if task %}Edit task{% else %}Add task{% endif %}{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'dashboard' %}">&larr; Back to dashboard</a></p>
+<h1>{% if task %}Edit "{{ task.name }}"{% else %}Add a task{% endif %}</h1>
+
+<form method="post" class="card task-form" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <div class="field" data-field="{{ field.name }}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <div class="actions">
+    <button type="submit">Save task</button>
+    <a href="{% if task %}{% url 'task_detail' task.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+
+<script>
+  // Show only the fields that matter for the chosen task type and schedule.
+  function updateFields() {
+    var type = document.getElementById("id_task_type").value;
+    var schedule = document.getElementById("id_schedule_type").value;
+    var show = {
+      target: type !== "note",
+      message: type !== "website",
+      interval_minutes: schedule === "interval",
+      run_time: schedule === "daily",
+      run_at: schedule === "once"
+    };
+    document.querySelectorAll("[data-field]").forEach(function (box) {
+      var name = box.getAttribute("data-field");
+      if (name in show) { box.style.display = show[name] ? "" : "none"; }
+    });
+    var label = document.querySelector('[data-field="target"] label');
+    label.textContent = type === "email" ? "Send reminder to (email)" : "Website address (URL)";
+  }
+  document.getElementById("id_task_type").addEventListener("change", updateFields);
+  document.getElementById("id_schedule_type").addEventListener("change", updateFields);
+  updateFields();
+</script>
+{% endblock %}

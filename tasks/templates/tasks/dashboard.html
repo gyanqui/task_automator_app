@@ -1,0 +1,77 @@
+{% extends "tasks/base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="stats">
+  <div class="stat"><strong>{{ total_count }}</strong><span>Tasks</span></div>
+  <div class="stat"><strong>{{ active_count }}</strong><span>Active</span></div>
+  <div class="stat"><strong>{{ failed_count }}</strong><span>Last run failed</span></div>
+</div>
+
+<form method="get" class="filters">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search tasks by name">
+  <select name="status">
+    {% for value, label in status_choices %}
+      <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+  {% if q or status != "all" %}<a href="{% url 'dashboard' %}">Clear</a>{% endif %}
+</form>
+
+{% if tasks %}
+<table>
+  <thead>
+    <tr>
+      <th>Task</th>
+      <th>Schedule</th>
+      <th>Status</th>
+      <th>Latest result</th>
+      <th>Next run</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for task in tasks %}
+    <tr>
+      <td>
+        <a href="{% url 'task_detail' task.pk %}">{{ task.name }}</a><br>
+        <small>{{ task.get_task_type_display }}</small>
+      </td>
+      <td>{{ task.schedule_summary }}</td>
+      <td>
+        {% if not task.is_active %}<span class="badge paused">Paused</span>
+        {% elif task.last_status == "success" %}<span class="badge success">Success</span>
+        {% elif task.last_status == "failed" %}<span class="badge failed">Failed</span>
+        {% else %}<span class="badge none">No runs yet</span>{% endif %}
+      </td>
+      <td>
+        {% if task.last_run_at %}
+          {{ task.last_run_at|date:"M j, H:i" }}<br>
+          <small>{{ task.last_output|truncatechars:60 }}</small>
+        {% else %}—{% endif %}
+      </td>
+      <td>{% if task.is_active and task.next_run %}{{ task.next_run|date:"M j, H:i" }}{% else %}—{% endif %}</td>
+      <td class="actions">
+        <form method="post" action="{% url 'task_run' task.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit">Run now</button>
+        </form>
+        <form method="post" action="{% url 'task_toggle' task.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="secondary">{% if task.is_active %}Pause{% else %}Resume{% endif %}</button>
+        </form>
+        <a href="{% url 'task_edit' task.pk %}">Edit</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="empty">
+    {% if total_count %}No tasks match your search.{% else %}No tasks yet. <a href="{% url 'task_create' %}">Add your first task</a>.{% endif %}
+  </p>
+{% endif %}
+{% endblock %}

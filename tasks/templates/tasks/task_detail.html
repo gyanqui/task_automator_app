@@ -1,0 +1,63 @@
+{% extends "tasks/base.html" %}
+{% block title %}{{ task.name }}{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'dashboard' %}">&larr; Back to dashboard</a></p>
+<h1>{{ task.name }}</h1>
+
+<div class="card">
+  <dl>
+    <dt>Type</dt><dd>{{ task.get_task_type_display }}</dd>
+    {% if task.target %}<dt>{% if task.task_type == "email" %}Send to{% else %}Address{% endif %}</dt><dd>{{ task.target }}</dd>{% endif %}
+    {% if task.message %}<dt>Message</dt><dd>{{ task.message }}</dd>{% endif %}
+    <dt>Schedule</dt><dd>{{ task.schedule_summary }}</dd>
+    <dt>Status</dt><dd>{% if task.is_active %}Active{% else %}Paused{% endif %}</dd>
+    <dt>Next run</dt><dd>{% if task.is_active and task.next_run %}{{ task.next_run|date:"M j, Y H:i" }}{% else %}—{% endif %}</dd>
+    <dt>Created</dt><dd>{{ task.created_on|date:"M j, Y H:i" }}</dd>
+  </dl>
+  <div class="actions">
+    <form method="post" action="{% url 'task_run' task.pk %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit">Run now</button>
+    </form>
+    <form method="post" action="{% url 'task_toggle' task.pk %}">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="secondary">{% if task.is_active %}Pause{% else %}Resume{% endif %}</button>
+    </form>
+    <a class="button secondary" href="{% url 'task_edit' task.pk %}">Edit</a>
+    <a class="button danger" href="{% url 'task_delete' task.pk %}">Delete</a>
+  </div>
+</div>
+
+<h2>Run history</h2>
+<p class="summary">
+  {% if total_runs %}{{ total_runs }} run{{ total_runs|pluralize }} · {{ success_rate }}% succeeded{% else %}This task has not run yet.{% endif %}
+</p>
+
+<form method="get" class="filters">
+  <select name="status">
+    <option value="all"{% if status == "all" %} selected{% endif %}>All runs</option>
+    <option value="success"{% if status == "success" %} selected{% endif %}>Successful only</option>
+    <option value="failed"{% if status == "failed" %} selected{% endif %}>Failed only</option>
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+{% if runs %}
+<table>
+  <thead><tr><th>Started</th><th>Status</th><th>Took</th><th>Result</th></tr></thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td>{{ run.started_at|date:"M j, Y H:i:s" }}</td>
+      <td><span class="badge {{ run.status }}">{{ run.get_status_display }}</span></td>
+      <td>{{ run.duration }}s</td>
+      <td>{{ run.output }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif total_runs %}
+  <p class="empty">No runs match this filter.</p>
+{% endif %}
+{% endblock %}
